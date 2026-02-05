@@ -183,6 +183,47 @@ func TestEscapeSpecialCharsFromUserInput(t *testing.T) {
 	assert.Equal(t, "test\\\"abc", ldapEscape("test\"abc"))
 	assert.Equal(t, "test\\=abc", ldapEscape("test=abc"))
 	assert.Equal(t, "test\\,\\5c\\28abc\\29", ldapEscape("test,\\(abc)"))
+
+	// Leading/trailing space escaping tests - RFC 4514 requirement
+	assert.Equal(t, "\\ admin", ldapEscape(" admin"))           // Leading space
+	assert.Equal(t, "admin\\ ", ldapEscape("admin "))           // Trailing space
+	assert.Equal(t, "\\ admin\\ ", ldapEscape(" admin "))       // Both spaces
+	assert.Equal(t, "test admin", ldapEscape("test admin"))      // Internal space (no escape)
+	assert.Equal(t, "\\ ", ldapEscape(" "))                     // Single space
+	assert.Equal(t, "\\ \\ ", ldapEscape("  "))                 // Two spaces
+	assert.Equal(t, "\\ \\ admin\\ \\ ", ldapEscape("  admin  ")) // Multiple leading/trailing spaces
+	assert.Equal(t, "\\ \\ \\ ", ldapEscape("   "))             // All spaces
+	
+	// Special character prefix tests (RFC 4514 requirement for leading #)
+	assert.Equal(t, "\\#admin", ldapEscape("#admin"))           // Leading hash
+	assert.Equal(t, "test\\#value", ldapEscape("test#value"))    // Hash in middle
+	
+	// Backslash followed by special character tests
+	assert.Equal(t, "admin\\5c\\,test", ldapEscape("admin\\,test"))  // Backslash before comma
+	assert.Equal(t, "test\\5c\\=value", ldapEscape("test\\=value"))  // Backslash before equals
+	
+	// Multiple consecutive special characters
+	assert.Equal(t, "\\<\\<\\>\\>", ldapEscape("<<>>"))         // Multiple angle brackets
+	assert.Equal(t, "\\,\\+\\\"\\=", ldapEscape(",+\"="))       // Multiple DN special chars
+
+	// Complex injection attack scenarios
+	assert.Equal(t, "\\2a\\29\\29\\28|\\28uid\\=\\2a", ldapEscape("*))(|(uid=*"))    // Filter injection
+	assert.Equal(t, "admin\\,cn\\=root", ldapEscape("admin,cn=root"))                 // DN traversal
+	assert.Equal(t, "admin\\+cn\\=root", ldapEscape("admin+cn=root"))                 // Multi-valued RDN
+
+	// Input validation tests
+	assert.Equal(t, "", ldapEscape(""))                                               // Empty string
+
+	// Length validation - usernames over 256 chars should be rejected
+	longInput := strings.Repeat("a", 257)
+	assert.Equal(t, "", ldapEscape(longInput))                                        // DoS prevention
+
+	// NULL byte handling (already handled by ldap.EscapeFilter)
+	assert.Equal(t, "admin\\00root", ldapEscape("admin\x00root"))                     // Null injection
+
+	// Control character tests - newline/carriage return (handled by ldap.EscapeFilter)
+	assert.Equal(t, "admin\\0aroot", ldapEscape("admin\nroot"))                       // Newline injection
+	assert.Equal(t, "admin\\0droot", ldapEscape("admin\rroot"))                       // CR injection
 }
 
 func TestEscapeSpecialCharsInGroupsFilter(t *testing.T) {
