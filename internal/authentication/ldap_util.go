@@ -82,12 +82,68 @@ func ldapGetFeatureSupportFromEntry(entry *ldap.Entry) (features LDAPSupportedFe
 }
 
 func ldapEscape(inputUsername string) string {
-	inputUsername = ldap.EscapeFilter(inputUsername)
-	for _, c := range specialLDAPRunes {
-		inputUsername = strings.ReplaceAll(inputUsername, string(c), fmt.Sprintf("\\%c", c))
+	// Input validation - reject empty strings and extremely long inputs to prevent DoS
+	if inputUsername == "" {
+		return ""
+	}
+	
+	// Prevent DoS attacks with excessively long usernames
+	if len(inputUsername) > 256 {
+		return ""
 	}
 
-	return inputUsername
+	// Step 1: Apply standard LDAP filter escaping (handles: \ * ( ) NUL and other control chars)
+	// This MUST come first to avoid double-escaping backslashes
+	escaped := ldap.EscapeFilter(inputUsername)
+
+	// Step 2: Apply DN-context escaping for additional RFC 4514 special characters
+	// These characters are dangerous in Distinguished Name contexts
+	for _, c := range specialLDAPRunes {
+		escaped = strings.ReplaceAll(escaped, string(c), fmt.Sprintf("\\%c", c))
+	}
+
+	// Step 3: Handle leading/trailing spaces per RFC 4514 requirement
+	// Leading and trailing spaces in DN values must be escaped
+	escaped = escapeLeadingTrailingSpaces(escaped)
+
+	return escaped
+}
+
+// escapeLeadingTrailingSpaces handles spaces at string boundaries per RFC 4514
+// Leading and trailing spaces in DN attribute values must be escaped to prevent
+// LDAP server normalization issues that could lead to authentication bypasses
+func escapeLeadingTrailingSpaces(s string) string {
+	if len(s) == 0 {
+		return s
+	}
+
+	runes := []rune(s)
+	n := len(runes)
+	
+	// Find the boundaries of non-space content
+	firstNonSpace := 0
+	for firstNonSpace < n && runes[firstNonSpace] == ' ' {
+		firstNonSpace++
+	}
+	
+	lastNonSpace := n - 1
+	for lastNonSpace >= 0 && runes[lastNonSpace] == ' ' {
+		lastNonSpace--
+	}
+	
+	var result strings.Builder
+	// Pre-allocate space for potential escape sequences (each leading/trailing space doubles in size)
+	result.Grow(len(s) + (firstNonSpace + (n - 1 - lastNonSpace)) * 2)
+
+	for i, r := range runes {
+		if r == ' ' && (i < firstNonSpace || i > lastNonSpace) {
+			result.WriteString("\\ ") // Escape ALL boundary spaces
+		} else {
+			result.WriteRune(r)
+		}
+	}
+
+	return result.String()
 }
 
 func getLDAPResultCode(err error) int {
