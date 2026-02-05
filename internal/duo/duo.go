@@ -28,11 +28,17 @@ func (d *Production) Call(ctx *middlewares.AutheliaCtx, userSession *session.Use
 		return nil, err
 	}
 
-	ctx.Logger.Tracef("Duo endpoint: %s response raw data for %s from IP %s: %s", path, userSession.Username, ctx.RemoteIP().String(), string(body))
+	// Log only non-sensitive metadata to prevent exposure of PII and authentication data
+	ctx.Logger.Tracef("Duo endpoint: %s response for %s from IP %s: status=%s, size=%d bytes", 
+		path, userSession.Username, ctx.RemoteIP().String(), "received", len(body))
 
 	if err = json.Unmarshal(body, &response); err != nil {
 		return nil, err
 	}
+
+	// Log response status after parsing for better debugging without sensitive data
+	ctx.Logger.Tracef("Duo endpoint: %s parsed response for %s: stat=%s, code=%d", 
+		path, userSession.Username, response.Stat, response.Code)
 
 	if response.Stat == "FAIL" {
 		ctx.Logger.Warnf(
