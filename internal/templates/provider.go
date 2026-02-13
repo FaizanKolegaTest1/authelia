@@ -37,7 +37,7 @@ func (p *Provider) LoadTemplatedAssets(fs fs.ReadFileFS) (err error) {
 		return fmt.Errorf("error occurred loading template 'assets/public_html/index.html': %w", err)
 	}
 
-	if p.templates.asset.index, err = tt.
+	if p.templates.asset.index, err = th.
 		New("assets/public_html/index.html").
 		Funcs(FuncMap()).
 		Parse(string(data)); err != nil {
@@ -48,7 +48,7 @@ func (p *Provider) LoadTemplatedAssets(fs fs.ReadFileFS) (err error) {
 		return fmt.Errorf("error occurred loading template 'assets/public_html/api/index.html': %w", err)
 	}
 
-	if p.templates.asset.api.index, err = tt.
+	if p.templates.asset.api.index, err = th.
 		New("assets/public_html/api/index.html").
 		Funcs(FuncMap()).
 		Parse(string(data)); err != nil {

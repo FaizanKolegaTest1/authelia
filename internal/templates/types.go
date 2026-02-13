@@ -19,13 +19,13 @@ type OpenIDConnectTemplates struct {
 
 // AssetTemplates are templates for specific key assets.
 type AssetTemplates struct {
-	index *tt.Template
+	index *th.Template
 	api   OpenAPIAssetTemplates
 }
 
 // OpenAPIAssetTemplates are asset templates for the OpenAPI specification.
 type OpenAPIAssetTemplates struct {
-	index *tt.Template
+	index *th.Template
 	spec  *tt.Template
 }
 
