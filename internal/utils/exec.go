@@ -70,6 +70,7 @@ func RunCommandUntilCtrlC(cmd *exec.Cmd) {
 	signal.Notify(signalChannel, os.Interrupt, syscall.SIGTERM)
 
 	mutex.Lock()
+	defer mutex.Unlock()
 
 	go func() {
 		mutex.Lock()
@@ -105,6 +106,7 @@ func RunFuncUntilCtrlC(fn func() error) error {
 	signal.Notify(signalChannel, os.Interrupt, syscall.SIGTERM)
 
 	mutex.Lock()
+	defer mutex.Unlock()
 
 	go func() {
 		mutex.Lock()
